@@ -201,6 +201,7 @@ namespace Microsoft.PowerShell.EditorServices.Services.Configuration
         public bool TrimWhitespaceAroundPipe { get; set; }
         public bool WhitespaceBeforeOpenBrace { get; set; }
         public bool WhitespaceBeforeOpenParen { get; set; }
+        public bool SpaceWithinParentheses { get; set; }
         public bool WhitespaceAroundOperator { get; set; }
         public bool WhitespaceAfterSeparator { get; set; }
         public bool WhitespaceBetweenParameters { get; set; }
@@ -288,6 +289,7 @@ namespace Microsoft.PowerShell.EditorServices.Services.Configuration
                     { "CheckOpenBrace", WhitespaceBeforeOpenBrace },
                     { "CheckOpenParen", WhitespaceBeforeOpenParen },
                     { "CheckOperator", WhitespaceAroundOperator },
+                    { "CheckSpaceWithinParentheses", SpaceWithinParentheses },
                     { "CheckSeparator", WhitespaceAfterSeparator },
                     { "CheckInnerBrace", WhitespaceInsideBrace },
                     { "CheckParameter", WhitespaceBetweenParameters },
