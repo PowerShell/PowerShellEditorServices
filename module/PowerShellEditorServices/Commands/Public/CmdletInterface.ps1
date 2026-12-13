@@ -200,6 +200,15 @@ function Open-EditorFile {
         }
     }
 }
-Set-Alias psedit Open-EditorFile -Scope Global
+try
+{
+    Set-Alias psedit Open-EditorFile -Scope Global
+}
+catch
+{
+    # Alias registration is best-effort. A failure here (for example, a
+    # module autoload conflict on some Windows PowerShell servicing builds)
+    # must not abort loading the remaining command files.
+}
 
 Export-ModuleMember -Function Open-EditorFile,New-EditorFile

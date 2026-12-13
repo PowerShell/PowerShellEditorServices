@@ -1,7 +1,17 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
-Microsoft.PowerShell.Management\Get-Item function:Clear-Host | Microsoft.PowerShell.Management\Set-Item function:__clearhost
+try
+{
+    Microsoft.PowerShell.Management\Get-Item function:Clear-Host | Microsoft.PowerShell.Management\Set-Item function:__clearhost
+}
+catch
+{
+    # Capturing the built-in Clear-Host function is best-effort. A failure
+    # here (for example, a module autoload conflict on some Windows
+    # PowerShell servicing builds) must not abort loading the remaining
+    # command files, this one included.
+}
 
 function Clear-Host {
     [Alias('cls')]
@@ -14,5 +24,12 @@ function Clear-Host {
 }
 
 if (!$IsMacOS -or $IsLinux) {
-    Microsoft.PowerShell.Utility\Set-Alias -Name clear -Value Clear-Host -Option AllScope
+    try
+    {
+        Microsoft.PowerShell.Utility\Set-Alias -Name clear -Value Clear-Host -Option AllScope
+    }
+    catch
+    {
+        # Alias registration is best-effort; see the capture above.
+    }
 }
