@@ -281,3 +281,8 @@ For any security issues, please see [here](SECURITY.md).
 This project is [licensed under the MIT License](LICENSE). Please see the
 [third-party notices](NOTICE.txt) file for details on the third-party
 binaries that we include with releases of this project.
+
+## See also
+
+Editor integrators: [VS Code extension](https://github.com/PELock/PowerShell-Pro-Obfuscator-VSCode-Extension) uses the PowerShell Pro Obfuscator Web API from VS Code-compatible hosts.
+
