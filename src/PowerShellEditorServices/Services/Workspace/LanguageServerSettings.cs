@@ -451,9 +451,11 @@ namespace Microsoft.PowerShell.EditorServices.Services.Configuration
         public Dictionary<string, object> Exclude { get; set; }
 
         /// <summary>
-        /// Whether to follow symlinks when searching
+        /// Whether to follow symlinks when searching. Defaults to false
+        /// (the bool default) so workspace scans do not follow links out
+        /// of the workspace or into symlink loops unless explicitly enabled.
         /// </summary>
-        public bool FollowSymlinks { get; set; } = true;
+        public bool FollowSymlinks { get; set; }
     }
 
     internal class LanguageServerSettingsWrapper

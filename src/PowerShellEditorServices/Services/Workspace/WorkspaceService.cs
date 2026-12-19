@@ -97,7 +97,13 @@ namespace Microsoft.PowerShell.EditorServices.Services
             logger = factory.CreateLogger<WorkspaceService>();
             WorkspaceFolders = new List<WorkspaceFolder>();
             ExcludeFilesGlob = new List<string>();
-            FollowSymlinks = true;
+            // NOTE: Symlinks are not followed by default. Following them can
+            // descend into symlink loops or out of the workspace entirely
+            // (e.g. a link to the filesystem root), indexing files that are
+            // not part of the workspace. The underlying enumerator also
+            // refuses directory loops and targets outside the workspace even
+            // when following is enabled explicitly.
+            FollowSymlinks = false;
         }
 
         #endregion

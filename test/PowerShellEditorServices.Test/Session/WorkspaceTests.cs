@@ -212,6 +212,133 @@ namespace PowerShellEditorServices.Test.Session
                 }, actual);
         }
 
+#if CoreCLR
+        // Regression test for https://github.com/PowerShell/PowerShellEditorServices/issues/2345:
+        // workspace scanning followed directory symlinks into loops (the same file
+        // indexed dozens of times under ever-longer paths) and out of the workspace
+        // (scripts in a sibling directory indexed as workspace files).
+        private static string CreateSymlinkLoopFixture(out string workspacePath, out string insideFile)
+        {
+            string rootPath = Path.Combine(Path.GetTempPath(), "pses-symlink-" + Guid.NewGuid().ToString("N"));
+            string outsidePath = Path.Combine(rootPath, "outside");
+            workspacePath = Path.Combine(rootPath, "workspace");
+            Directory.CreateDirectory(workspacePath);
+            Directory.CreateDirectory(outsidePath);
+
+            insideFile = Path.Combine(workspacePath, "inside.ps1");
+            File.WriteAllText(insideFile, "function Get-PsesSymlinkProbeInside { }");
+            File.WriteAllText(Path.Combine(outsidePath, "outside.ps1"), "function Get-PsesSymlinkProbeExternal { }");
+
+            Directory.CreateSymbolicLink(Path.Combine(workspacePath, "escape"), outsidePath);
+            Directory.CreateSymbolicLink(Path.Combine(workspacePath, "loop"), ".");
+            return rootPath;
+        }
+
+        private static void DeleteSymlinkFixture(string rootPath, params string[] symlinkPaths)
+        {
+            // Remove the links themselves first so recursive deletion can
+            // never traverse them.
+            foreach (string symlinkPath in symlinkPaths)
+            {
+                try { File.Delete(symlinkPath); } catch (Exception e) { _ = e; }
+            }
+            try { Directory.Delete(rootPath, recursive: true); } catch (Exception e) { _ = e; }
+        }
+
+        private static WorkspaceService SymlinkFixtureWorkspace(string workspacePath)
+        {
+            return new WorkspaceService(NullLoggerFactory.Instance)
+            {
+                WorkspaceFolders =
+                {
+                    new WorkspaceFolder { Uri = DocumentUri.FromFileSystemPath(workspacePath) }
+                }
+            };
+        }
+
+        [SkippableFact]
+        public void EnumeratePSFilesSkipsSymlinkLoopAndOutsideWorkspaceWhenFollowingSymlinks()
+        {
+            Skip.If(VersionUtils.IsWindows, "Creating directory symlinks requires elevation on Windows.");
+            string rootPath = CreateSymlinkLoopFixture(out string workspacePath, out string insideFile);
+            try
+            {
+                WorkspaceService workspace = SymlinkFixtureWorkspace(workspacePath);
+                List<string> actual = ExecuteEnumeratePSFiles(
+                    workspace: workspace,
+                    excludeGlobs: s_defaultExcludeGlobs,
+                    includeGlobs: s_defaultIncludeGlobs,
+                    maxDepth: s_defaultMaxDepth,
+                    ignoreReparsePoints: false);
+
+                // Exactly the one real file inside the workspace: no loop
+                // duplicates and no script from the directory outside it.
+                Assert.Equal(new[] { insideFile }, actual);
+            }
+            finally
+            {
+                DeleteSymlinkFixture(rootPath,
+                    Path.Combine(workspacePath, "escape"),
+                    Path.Combine(workspacePath, "loop"));
+            }
+        }
+
+        [SkippableFact]
+        public void EnumeratePSFilesByDefaultSkipsSymlinkLoopAndOutsideWorkspace()
+        {
+            Skip.If(VersionUtils.IsWindows, "Creating directory symlinks requires elevation on Windows.");
+            string rootPath = CreateSymlinkLoopFixture(out string workspacePath, out string insideFile);
+            try
+            {
+                WorkspaceService workspace = SymlinkFixtureWorkspace(workspacePath);
+
+                // Symlinks are not followed unless the setting is enabled.
+                Assert.False(workspace.FollowSymlinks);
+
+                List<string> actual = new(workspace.EnumeratePSFiles());
+                Assert.Equal(new[] { insideFile }, actual);
+            }
+            finally
+            {
+                DeleteSymlinkFixture(rootPath,
+                    Path.Combine(workspacePath, "escape"),
+                    Path.Combine(workspacePath, "loop"));
+            }
+        }
+
+        [SkippableFact]
+        public void EnumeratePSFilesIndexesInternalSymlinkedDirectoryOnlyOnce()
+        {
+            Skip.If(VersionUtils.IsWindows, "Creating directory symlinks requires elevation on Windows.");
+            string rootPath = Path.Combine(Path.GetTempPath(), "pses-symlink-" + Guid.NewGuid().ToString("N"));
+            string workspacePath = Path.Combine(rootPath, "workspace");
+            string realPath = Path.Combine(workspacePath, "real");
+            string linkPath = Path.Combine(workspacePath, "link");
+            Directory.CreateDirectory(realPath);
+            File.WriteAllText(Path.Combine(realPath, "linked.ps1"), "function Get-PsesSymlinkProbeLinked { }");
+            Directory.CreateSymbolicLink(linkPath, realPath);
+            try
+            {
+                WorkspaceService workspace = SymlinkFixtureWorkspace(workspacePath);
+                List<string> actual = ExecuteEnumeratePSFiles(
+                    workspace: workspace,
+                    excludeGlobs: s_defaultExcludeGlobs,
+                    includeGlobs: s_defaultIncludeGlobs,
+                    maxDepth: s_defaultMaxDepth,
+                    ignoreReparsePoints: false);
+
+                // The file is reachable through both 'real' and 'link', but
+                // must only be indexed once.
+                string file = Assert.Single(actual);
+                Assert.True(file.EndsWith("linked.ps1", StringComparison.Ordinal), file);
+            }
+            finally
+            {
+                DeleteSymlinkFixture(rootPath, linkPath);
+            }
+        }
+#endif
+
         [Fact]
         public void CanOpenAndCloseFile()
         {
